@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amey Narayan</title>
+<meta name="claude:search" content="Personal portfolio page for Amey Narayan, an applied ML engineer working on LLM post-training, evaluation and inference. It lists measured results, experience, awards and writing, followed by a technical write-up of a text-to-SQL fine-tuning project with its limitations. A single scrolling page with accuracy bars and a results table, in the style of an engineer's personal website.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: an eval report. One narrow reading column, mono readouts with bars drawn to a 0-100% scale. */
+:root{--paper:#f3f5f8;--panel:#ffffff;--ink:#111a2b;--muted:#566176;--rule:#d5dbe5;--accent:#1d4ed0;--base:#9aa5b8;
+--display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;--body:"Source Serif 4",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0c121d;--panel:#131b2a;--ink:#e7ebf3;--muted:#98a3b8;--rule:#27324a;--accent:#86a6ff;--base:#55617a;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#0c121d;--panel:#131b2a;--ink:#e7ebf3;--muted:#98a3b8;--rule:#27324a;--accent:#86a6ff;--base:#55617a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.6 var(--body)}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.1;margin:0}
+h2{font-size:30px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:20px;font-weight:700}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.label{font:600 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+section{padding:56px 0;border-top:1px solid var(--rule)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{display:flex;flex-wrap:wrap;gap:6px 22px;padding:22px 0;font:400 13px/1.4 var(--mono)}
+nav a{color:var(--muted);text-decoration:none}
+nav a:hover{color:var(--accent)}
+header{padding:40px 0 60px}
+h1{font-size:clamp(44px,9vw,76px);font-weight:700;letter-spacing:-.03em}
+.role{font:600 14px/1.5 var(--mono);color:var(--accent);margin:18px 0 22px}
+.lede{font-size:21px;line-height:1.55;max-width:34em;margin:0}
+.links{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:26px;font:400 14px/1.5 var(--mono)}
+</style>
+<div class="wrap">
+<nav aria-label="Sections">
+  <a href="#results">Results</a><a href="#experience">Experience</a><a href="#recognition">Recognition</a><a href="#writeup">Write-up</a><a href="#contact">Contact</a>
+</nav>
+<header>
+  <h1>Amey Narayan</h1>
+  <p class="role">Applied ML Engineer · LLM post-training, evaluation and inference</p>
+  <p class="lede">I take open-weight language models from post-training to production: continued pretraining, LoRA fine-tuning, reinforcement learning with GRPO, execution-based evaluation and GPU serving. I have spent five years at Persistent Systems in Pune, where I lead a team of four.</p>
+  <div class="links">
+    <a href="https://www.linkedin.com/in/amey-narayan-32961516b">LinkedIn</a>
+    <a href="mailto:narayanamay123@gmail.com">narayanamay123@gmail.com</a>
+    <a href="#writeup">Read the text-to-SQL write-up</a>
+  </div>
+</header>
+</div>
+
+<style>
+.evals{display:grid;gap:18px;margin-top:28px}
+.eval{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:20px 22px}
+.eval p{margin:8px 0 14px;font-size:16px;color:var(--muted)}
+.row{display:grid;grid-template-columns:minmax(120px,190px) 58px 1fr;gap:12px;align-items:center;font:400 13px/1.4 var(--mono);padding:4px 0}
+.track{height:10px;background:color-mix(in srgb,var(--rule) 60%,transparent);border-radius:2px}
+.bar{display:block;height:10px;border-radius:2px;background:var(--base)}
+.row.win .bar{background:var(--accent)}
+.row.win .num{font-weight:600;color:var(--accent)}
+.scale{display:grid;grid-template-columns:minmax(120px,190px) 58px 1fr;gap:12px;font:400 11px/1 var(--mono);color:var(--muted);margin-top:6px}
+.scale span:last-child{display:flex;justify-content:space-between}
+@media (max-width:480px){.row,.scale{grid-template-columns:1fr 52px}.row .track,.scale span:last-child{grid-column:1/-1}.scale span:nth-child(-n+2){display:none}}
+</style>
+<section id="results"><div class="wrap">
+  <p class="label">Measured results</p>
+  <h2>Accuracy on held-out data</h2>
+  <div class="evals">
+    <div class="eval">
+      <h3>In-domain text-to-SQL</h3>
+      <p>Strict execution accuracy on 406 held-out questions, run against a live Snowflake warehouse with the same zero-shot schema prompt for both models.</p>
+      <div class="row win"><span>Fine-tuned Qwen3.5-9B</span><span class="num">50.7%</span><span class="track"><span class="bar" style="width:50.7%"></span></span></div>
+      <div class="row"><span>GPT-5.4</span><span class="num">14.8%</span><span class="track"><span class="bar" style="width:14.8%"></span></span></div>
+      <div class="scale"><span></span><span></span><span><span>0%</span><span>50%</span><span>100%</span></span></div>
+    </div>
+    <div class="eval">
+      <h3>GRPO on a 2B model</h3>
+      <p>Held-out execution accuracy on 1,279 questions, before and after reinforcement learning with an execution-verified reward.</p>
+      <div class="row win"><span>Qwen3.5-2B after GRPO</span><span class="num">69.5%</span><span class="track"><span class="bar" style="width:69.5%"></span></span></div>
+      <div class="row"><span>Qwen3.5-2B before</span><span class="num">59.3%</span><span class="track"><span class="bar" style="width:59.3%"></span></span></div>
+      <div class="scale"><span></span><span></span><span><span>0%</span><span>50%</span><span>100%</span></span></div>
+    </div>
+    <div class="eval">
+      <h3>ReAct tool use</h3>
+      <p>Tool-use accuracy on 150 held-out prompts, measured end to end in the production agent harness.</p>
+      <div class="row win"><span>After agentic tuning</span><span class="num">96.0%</span><span class="track"><span class="bar" style="width:96%"></span></span></div>
+      <div class="row"><span>Before</span><span class="num">16.7%</span><span class="track"><span class="bar" style="width:16.7%"></span></span></div>
+      <div class="scale"><span></span><span></span><span><span>0%</span><span>50%</span><span>100%</span></span></div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.jobs{display:grid;gap:30px;margin-top:28px}
+.job{display:grid;grid-template-columns:150px 1fr;gap:6px 24px}
+.job .when{font:400 13px/1.6 var(--mono);color:var(--muted);padding-top:3px}
+.job ul{margin:8px 0 0;padding-left:20px}
+.job li{margin:6px 0;font-size:17px}
+@media (max-width:560px){.job{grid-template-columns:1fr}}
+</style>
+<section id="experience"><div class="wrap">
+  <p class="label">Experience</p>
+  <h2>Persistent Systems, Pune</h2>
+  <div class="jobs">
+    <div class="job"><div class="when">Sep 2025 to now</div><div>
+      <h3>Applied AI Scientist</h3>
+      <ul>
+        <li>Post-trained Qwen3.5-9B for text-to-SQL with full continued pretraining, a chat-vector merge and LoRA SFT. The <a href="#writeup">write-up below</a> covers the method and its limits.</li>
+        <li>Implemented GRPO with an execution-verified reward, which brought a 2B model level with the 9B SFT model on the same held-out set.</li>
+        <li>Built Model Studio, a platform for the open-weight model lifecycle (serving auto-configuration, cross-framework training benchmarks, an evaluation suite), and Data Studio, its agent-driven data-preparation core. Both are adopted across the organisation.</li>
+        <li>Lead a team of four engineers and researchers across post-training and platform work.</li>
+      </ul></div></div>
+    <div class="job"><div class="when">Jun 2024 to Sep 2025</div><div>
+      <h3>Lead Machine Learning Engineer</h3>
+      <ul>
+        <li>Built Fine-Tuning Lab on NVIDIA containers to produce LoRA adapters for customer use cases, and co-authored its white paper.</li>
+        <li>Took an agentic Intelligent Document Processing service from pilot to production, with zero-shot NER, human-in-the-loop correction and RFP requirement extraction. Its per-use-case agent-spawning design is the basis of a pending patent.</li>
+      </ul></div></div>
+    <div class="job"><div class="when">Oct 2021 to Jun 2024</div><div>
+      <h3>Machine Learning Engineer, then Senior</h3>
+      <ul>
+        <li>Built Wingmate, an internal code-generation assistant on open-source models, then added RAG and moved serving to containerised vLLM and Triton deployments.</li>
+        <li>Raised healthcare relation-extraction accuracy from 30% to 80% with a custom spaCy-transformers and PyTorch pipeline.</li>
+      </ul></div></div>
+  </div>
+</div></section>
+
+<style>
+.recog{display:grid;grid-template-columns:1fr 1fr;gap:34px;margin-top:28px}
+.recog ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:14px}
+.recog li{font-size:17px;padding-left:14px;border-left:2px solid var(--rule)}
+.recog li strong{display:block;font-family:var(--display);font-size:18px}
+@media (max-width:620px){.recog{grid-template-columns:1fr}}
+</style>
+<section id="recognition"><div class="wrap">
+  <p class="label">Recognition</p>
+  <h2>Awards, patent and writing</h2>
+  <div class="recog">
+    <div>
+      <h3>Awards</h3>
+      <ul>
+        <li><strong>First prize, Persistent Semicolons 2026</strong>Parameter-efficient continued pretraining of Qwen models on financial data for insurance underwriting. 1,019 teams entered.</li>
+        <li><strong>First place, Meta's first Llama Hackathon in India</strong>A Llama vision pipeline that reads handwritten medical notes, answers in Indic languages and places medicine orders.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Patent and papers</h3>
+      <ul>
+        <li><strong>Dynamic Agent Spawning for Use-Case-Specific Document Intelligence</strong>Patent filed in 2026, pending. Co-inventor.</li>
+        <li><strong>Fine-Tuning Lab: Scalable LoRA Adaptation for Enterprise Use Cases</strong>White paper, Persistent Systems, 2025. Co-author.</li>
+        <li><strong>Cost-Efficient LLM Inference</strong>White paper, Persistent Systems, 2024. Speculative decoding, FP8 and AWQ quantization, KV-cache reuse on vLLM.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<style>
+#writeup{background:var(--panel)}
+.kicker{font:400 14px/1.5 var(--mono);color:var(--muted);margin:14px 0 0}
+#writeup h2{font-size:clamp(30px,5.5vw,42px);letter-spacing:-.02em}
+#writeup h3{margin:40px 0 10px;font-size:22px}
+#writeup p{margin:0 0 16px;max-width:36em}
+#writeup ol,#writeup ul{max-width:35em;padding-left:22px;margin:0 0 16px}
+#writeup li{margin:8px 0}
+.tablebox{overflow-x:auto;margin:18px 0 22px}
+table{border-collapse:collapse;width:100%;min-width:460px;font:400 14px/1.4 var(--mono)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+td.num,th.num{text-align:right}
+.limits{border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:4px;padding:18px 22px 6px;margin-top:14px;background:var(--paper)}
+</style>
+<section id="writeup"><div class="wrap">
+  <p class="label">Technical write-up</p>
+  <h2>Post-training a 9B model to beat a frontier model on in-domain text-to-SQL</h2>
+  <p class="kicker">What I did, how it was measured, and what the result does not show.</p>
+
+  <h3>The problem</h3>
+  <p>General-purpose models write fluent SQL and still fail on a private warehouse. They do not know which of two similarly named columns holds the value, how the tables join, or what the business means by a term. Prompting with the schema helps, but the schema does not carry that knowledge. I wanted to know how far a small open-weight model could get if the domain knowledge went into its weights instead of its prompt.</p>
+
+  <h3>Setup</h3>
+  <p>The target was a synthetic clinical-trial data warehouse on Snowflake. The base model was Qwen3.5-9B. The comparison model was GPT-5.4, given the identical zero-shot schema prompt.</p>
+
+  <h3>Recipe</h3>
+  <ol>
+    <li><strong>Full continued pretraining</strong> on 3.6B tokens of domain text, updating all weights, so the model absorbs the vocabulary and structure of the domain before it sees a single SQL pair.</li>
+    <li><strong>Chat-vector merge</strong> to restore the instruction-following behaviour that continued pretraining on raw text erodes.</li>
+    <li><strong>LoRA supervised fine-tuning</strong> on about 46,000 question and SQL examples.</li>
+  </ol>
+
+  <h3>Evaluation</h3>
+  <p>Text overlap with a reference query says little about whether SQL is right, so every score here is execution-based. Each generated query runs against the live warehouse and its result set is compared with the reference result. Strict scoring requires an exact result-set match. Column-tolerant scoring accepts a correct answer that returns extra or reordered columns.</p>
+  <p>The benchmark is 406 held-out questions, screened for leakage against the training data.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>Model</th><th class="num">Strict</th><th class="num">Column-tolerant</th></tr></thead>
+    <tbody>
+      <tr><td>Fine-tuned Qwen3.5-9B</td><td class="num">50.7%</td><td class="num">53.0%</td></tr>
+      <tr><td>GPT-5.4, zero-shot</td><td class="num">14.8%</td><td class="num">33.5%</td></tr>
+    </tbody>
+  </table></div>
+  <p>The gap between GPT-5.4's two scores matters. More than half of its tolerant-correct answers fail the strict check, which means it often finds the right rows and returns the wrong shape. The fine-tuned model has learned the output conventions of this warehouse, and that accounts for part of the strict-accuracy lead.</p>
+
+  <h3>Reinforcement learning on a smaller model</h3>
+  <p>I then asked whether a 2B model could close the gap to the 9B one. I implemented GRPO with a reward that executes each sampled query on a database mirror and pays out only on a strict result-set match.</p>
+  <div class="tablebox"><table>
+    <thead><tr><th>Model, 1,279 held-out questions</th><th class="num">Execution accuracy</th></tr></thead>
+    <tbody>
+      <tr><td>Qwen3.5-2B before GRPO</td><td class="num">59.3%</td></tr>
+      <tr><td>Qwen3.5-2B after GRPO</td><td class="num">69.5%</td></tr>
+      <tr><td>Qwen3.5-9B SFT</td><td class="num">69.2%</td></tr>
+    </tbody>
+  </table></div>
+  <p>A second round of RL added nothing significant. This held-out set is a different one from the 406-question benchmark above, so scores should not be compared across the two tables.</p>
+
+  <h3>Serving cost</h3>
+  <p>From measured token counts, serving the 9B model on a single GPU at $2.50 per GPU-hour costs roughly $7 per 1,000 queries when queries are served one at a time. GPT-5.4 at list price comes to about $27 for the same 1,000 queries. On my model the self-hosted option breaks even near 2,200 queries a day. Batching lowers the self-hosted figure further, but I have not re-measured batched throughput carefully enough to publish a number.</p>
+
+  <h3>What this result does not show</h3>
+  <div class="limits">
+    <ul>
+      <li><strong>It is in-domain and synthetic.</strong> The fine-tuned model was trained on this warehouse's domain and GPT-5.4 was not. The result says a small specialised model can beat a large general one on its home ground. It says nothing about general SQL ability.</li>
+      <li><strong>The reasoning settings differ.</strong> The fine-tuned model ran with thinking on. GPT-5.4 ran zero-shot with reasoning off, one sample per question. A run with reasoning on would likely narrow the gap, and I have not done it yet.</li>
+      <li><strong>The base-model run is missing.</strong> I have not scored unmodified Qwen3.5-9B on the 406 questions, so I cannot yet say how much of the 50.7% comes from each stage of the recipe.</li>
+      <li><strong>The 2B and 9B comparison is not like-for-like.</strong> The two models were trained with different recipes and data. Matching scores show that RL can make up for size here. They do not show that the two models are equivalent.</li>
+    </ul>
+  </div>
+
+  <h3>What I would run next</h3>
+  <ul>
+    <li>Base Qwen3.5-9B and GPT-5.4 with reasoning on, both on the 406-question benchmark.</li>
+    <li>The same recipe on a public benchmark such as BIRD, so that the method can be checked by someone outside the project.</li>
+    <li>An ablation that removes continued pretraining, to price that stage against its accuracy gain.</li>
+  </ul>
+</div></section>
+
+<style>
+footer{padding:56px 0 72px;border-top:1px solid var(--rule)}
+footer p{margin:10px 0 0;max-width:32em}
+.stack{font:400 13px/1.8 var(--mono);color:var(--muted);margin-top:22px}
+</style>
+<footer id="contact"><div class="wrap">
+  <p class="label">Contact</p>
+  <h2>Get in touch</h2>
+  <p>I am interested in applied ML and solutions architecture roles that involve post-training, evaluation and serving of open-weight models.</p>
+  <div class="links">
+    <a href="mailto:narayanamay123@gmail.com">narayanamay123@gmail.com</a>
+    <a href="https://www.linkedin.com/in/amey-narayan-32961516b">linkedin.com/in/amey-narayan-32961516b</a>
+  </div>
+  <p class="stack">Python · PyTorch · LoRA / QLoRA · GRPO · vLLM · Triton · FP8 / AWQ quantization · Snowflake · AWS · Azure AI Foundry<br>B.Tech Computer Science, Shri Ram Institute of Technology, Jabalpur, 2021</p>
+</div></footer>
+
+</body>
+</html>
