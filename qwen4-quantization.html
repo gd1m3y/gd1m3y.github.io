@@ -8,10 +8,10 @@
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://gd1m3y.github.io/qwen4-quantization.html">
 <meta property="og:title" content="Quantizing Qwen4-35B-A3B from 8-bit to 2-bit: what happens to SQL accuracy">
-<meta property="og:description" content="Accuracy barely moved, thinking mode moved it 11 to 15 points, and the same build run twice flipped up to 10% of answers.">
-<meta property="og:image" content="https://gd1m3y.github.io/qwen4-ladder.png">
-<meta property="og:image:width" content="1600">
-<meta property="og:image:height" content="1000">
+<meta property="og:description" content="Accuracy barely moved, thinking mode moved it 10 to 15 points, and the same build run twice flipped up to 10% of answers.">
+<meta property="og:image" content="https://gd1m3y.github.io/qwen4-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
@@ -61,7 +61,7 @@ header{padding:28px 0 8px}
   <div class="summary"><ul>
     <li><strong>Run-to-run noise is large.</strong> The same build with the same settings at temperature 0 changed the outcome of 27 to 48 of 500 questions between two runs.</li>
     <li><strong>Precision barely registered.</strong> From 8-bit to 2-bit on llama.cpp, strict accuracy stayed between 20.4% and 22.8%, and no gap was statistically significant.</li>
-    <li><strong>Thinking mode mattered far more.</strong> It added 11 to 15 points at every precision tested, for about five times the tokens.</li>
+    <li><strong>Thinking mode mattered far more.</strong> It added 10 to 15 points on each of the four builds I ran it on, including the 2-bit one, for about five times the tokens.</li>
     <li><strong>This does not show that 2-bit is free.</strong> The test can rule out a large drop, not a small one, and the 2-bit build behaved differently in ways accuracy did not capture.</li>
   </ul></div>
 </header>
