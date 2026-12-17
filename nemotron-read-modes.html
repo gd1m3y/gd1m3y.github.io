@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nemotron 3.5 Decision: read modes and calibration</title>
+<meta name="description" content="NVIDIA's Nemotron 3.5 Decision 8B on long documents: what its fast read mode costs in accuracy, and how far its confidence runs ahead of its accuracy, measured on ContractNLI and QuALITY.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://gd1m3y.github.io/nemotron-read-modes.html">
+<meta property="og:title" content="Nemotron 3.5 Decision on long documents: what the fast read mode costs, and how far to trust its confidence">
+<meta property="og:description" content="The fast mode cost 3.4 points on long articles and none on contracts. Confidence ran 7 to 9 points above accuracy in every run, and the fix has to be fitted per task.">
+<meta property="og:image" content="https://gd1m3y.github.io/nemotron-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a lab report. One reading column, mono tables, two dot plots. Same tokens as the home page. */
+:root{--paper:#f3f5f8;--panel:#ffffff;--ink:#111a2b;--muted:#566176;--rule:#d5dbe5;--accent:#1d4ed0;--s1:#257de0;--s2:#f47230;--s3:#00b894;--base:#8591a6;
+--display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;--body:"Source Serif 4",Georgia,serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0c121d;--panel:#131b2a;--ink:#e7ebf3;--muted:#98a3b8;--rule:#27324a;--accent:#86a6ff;--s1:#338ced;--s2:#e76624;--s3:#00a888;--base:#6b7893;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#0c121d;--panel:#131b2a;--ink:#e7ebf3;--muted:#98a3b8;--rule:#27324a;--accent:#86a6ff;--s1:#338ced;--s2:#e76624;--s3:#00a888;--base:#6b7893;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.6 var(--body)}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.12;margin:0}
+h1{font-size:clamp(32px,6vw,46px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:26px;font-weight:700;margin:52px 0 12px}
+p{margin:0 0 16px;max-width:36em}
+ul,ol{max-width:35em;padding-left:22px;margin:0 0 16px}
+li{margin:8px 0}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+code{font:400 .86em/1.4 var(--mono);overflow-wrap:anywhere}
+.label{font:600 12px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tablebox{overflow-x:auto;margin:18px 0 22px}
+table{border-collapse:collapse;width:100%;min-width:520px;font:400 13.5px/1.4 var(--mono);font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase}
+td.n,th.n{text-align:right;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+nav{padding:22px 0;font:400 13px/1.4 var(--mono)}
+nav a{color:var(--muted);text-decoration:none}
+nav a:hover{color:var(--accent)}
+header{padding:28px 0 8px}
+.kicker{font:400 14px/1.5 var(--mono);color:var(--muted);margin:16px 0 26px}
+.summary{background:var(--panel);border:1px solid var(--rule);border-left:3px solid var(--accent);border-radius:4px;padding:18px 22px 6px}
+.summary li{font-size:17px}
+</style>
+<div class="wrap">
+<nav><a href="index.html">&larr; Amey Narayan</a></nav>
+<header>
+  <p class="label">Experiment write-up</p>
+  <h1>Nemotron 3.5 Decision on long documents: what the fast read mode costs, and how far to trust its confidence</h1>
+  <p class="kicker">Amey Narayan · 16 December 2026 · 10 full runs, 18,787 scored decisions, one NVIDIA GB10</p>
+  <div class="summary"><ul>
+    <li><strong>The fast read mode cost 3.4 points on long articles and none on contracts.</strong> In exchange it read 9 to 13 times fewer tokens and took 6 to 8 times less time per document.</li>
+    <li><strong>A third layout sits in the checkpoint's code and is not on the model card.</strong> On articles it won back 1.4 of those 3.4 points at the fast mode's cost. That is the weakest result here.</li>
+    <li><strong>The model was overconfident in every run.</strong> Its top probability sat 7 to 9 points above its accuracy on both datasets and in all three read layouts. On contracts, more than half of its wrong answers came with a probability of 0.9 or higher.</li>
+    <li><strong>One temperature fixes most of that, but not the same one for each task.</strong> It was about 2.04 on ContractNLI and between 1.5 and 1.7 on QuALITY, depending on the layout. Carrying the contract value over to QuALITY turned about 8 points of overconfidence into about 6 points of underconfidence.</li>
+  </ul></div>
+</header>
+
+<h2>Why I ran this</h2>
+<p>NVIDIA released Nemotron 3.5 Decision on 15 December 2026. It is an open-weight 8.49B model that reads a state, such as a document, together with a set of typed questions, and returns a probability for every option in one forward pass. It generates no text.</p>
+<p>Its <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16">model card</a> leaves two things to the user. First, the model has two read modes, and the published benchmark numbers are for the NVFP4 checkpoint in the fast one. The card says accuracy can drop in that mode depending on the task, and recommends comparing both on your own workload. Second, the card states that the model's confidence is not a calibrated probability of correctness. Anyone who routes on a confidence threshold needs to know by how much.</p>
+<p>I measured both on long documents with human labels, on the day after release.</p>
+
+<h2>Setup</h2>
+<ul>
+  <li><strong>Model.</strong> <code>nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16</code> at a pinned revision, loaded in process through Transformers. I did not run the NVFP4 checkpoint or the vLLM server.</li>
+  <li><strong>Read layouts.</strong> In the accuracy layout each question gets its own read, and the state attends to that question. In the throughput layout all questions share one read, and the state attends only to itself. A third, all-questions layout also shares one read, but the state attends to every question. The third is present in the checkpoint's code and not documented on the model card as of 17 December 2026.</li>
+  <li><strong>ContractNLI.</strong> The test split: 123 non-disclosure agreements, each with the same 17 hypotheses, so 2,091 three-way decisions (entailment, contradiction, not mentioned). The dev split (61 contracts, 1,037 decisions) was used to fit a temperature, and for one extra comparison reported in section 2. No wording was tuned on it.</li>
+  <li><strong>QuALITY.</strong> The dev split: 115 articles of 2,355 to 9,338 tokens with 2,086 four-option questions, 13 to 20 per article.</li>
+  <li><strong>Wording.</strong> One fixed wording per dataset, frozen before any test run. For contracts: "Based only on this contract, how does it relate to the following statement?" with three described options. For articles: the question as written, with the four answers as options.</li>
+  <li><strong>Scoring.</strong> Accuracy against the human label, plus macro-F1 on ContractNLI. For calibration, the top option's probability is compared with whether that option was right.</li>
+  <li><strong>Statistics.</strong> 95% intervals from 10,000 bootstrap resamples clustered by document, and paired comparisons on identical items. The claim rules were written down before the runs: a difference counts only if its paired interval excludes zero. Four comparisons were named as primary in advance. They are marked in section 2, and there is no multiplicity correction.</li>
+  <li><strong>Hardware.</strong> One NVIDIA GB10 with 128 GB of unified memory, shared with other workloads during the runs.</li>
+</ul>
+<p>Unlike the generative runs in my <a href="qwen4-quantization.html">Qwen4 write-up</a>, this model was reproducible: the same 50 decisions run twice returned identical probabilities.</p>
+
+<h2>1. Packing more questions into a read does not change the answers</h2>
+<p>I planned to measure how accuracy changes as more questions share one read. That turned out to be the wrong question for the throughput layout. In the model's own mask code, each question attends only to the state and to its own block, and its positions restart after the state. A question cannot see the others, so its answer cannot depend on how many there are or on their order.</p>
+<p>The measurement agrees. On the same 30 contracts, reads with 1, 4 and 17 questions differed on at most 1 of 510 decisions. On the full test split, shuffling the 17 hypotheses changed 2 of 2,091. Differences that small are consistent with floating-point noise.</p>
+<p>So in this layout the number of questions per read changes the cost and nothing else. The choice that matters is the layout itself: whether the state sees the question.</p>
+
+<style>
+figure{margin:24px 0 8px;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px 16px 10px}
+.viz{width:100%;height:auto;display:block;font-family:var(--mono)}
+.viz text{fill:var(--ink);font-size:13px}
+.viz .muted,.viz .tick,.viz .bits{fill:var(--muted);font-size:11.5px}
+.viz .eng{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.viz .name{font-weight:600}
+.viz .val{font-size:12px}
+.viz .grid{stroke:var(--rule);stroke-width:1}
+.viz .s1{fill:var(--s1);stroke:var(--s1)}
+.viz .s2{fill:var(--s2);stroke:var(--s2)}
+.viz .s3{fill:var(--s3);stroke:var(--s3)}
+.viz .ci{stroke-width:3;stroke-linecap:round;opacity:.5}
+.viz .dot{stroke:var(--panel);stroke-width:2}
+.viz .pt:hover .ci{opacity:1}
+.viz .pt:hover .val{font-weight:600}
+.viz .ref{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4;fill:none}
+.viz .reft{fill:var(--muted);font-size:11.5px}
+.viz .gapval{paint-order:stroke;stroke:var(--panel);stroke-width:5px;stroke-linejoin:round}
+figcaption{font:400 13px/1.5 var(--mono);color:var(--muted);padding:6px 4px 6px}
+.chartscroll{overflow-x:auto}
+.chartscroll .viz{min-width:620px}
+</style>
+<h2>2. What the fast mode costs</h2>
+<p>On QuALITY the throughput layout scored 3.4 points below the accuracy layout. On ContractNLI the three layouts are within about a point of each other.</p>
+<figure>
+<div class="chartscroll">
+<svg class="viz" viewBox="0 0 760 396" role="img" aria-labelledby="lay-title lay-desc">
+<title id="lay-title">Accuracy by read layout on ContractNLI and QuALITY</title>
+<desc id="lay-desc">Dot plot with 95% intervals. On ContractNLI the three layouts score between 87.7 and 88.8 percent. On QuALITY the accuracy layout scores 82.5 percent, the all-questions layout 80.5 and the throughput layout 79.1. The table below the chart has the same values.</desc>
+<g class="legend">
+<circle cx="262" cy="22" r="5" class="s1"/><text x="274" y="26">Accuracy</text>
+<circle cx="364" cy="22" r="5" class="s2"/><text x="376" y="26">Throughput</text>
+<circle cx="482" cy="22" r="5" class="s3"/><text x="494" y="26">All-questions</text>
+</g>
+<line class="grid" x1="262.0" x2="262.0" y1="44" y2="342"/><text class="tick" x="262.0" y="360" text-anchor="middle">76%</text>
+<line class="grid" x1="316.8" x2="316.8" y1="44" y2="342"/><text class="tick" x="316.8" y="360" text-anchor="middle">78%</text>
+<line class="grid" x1="371.5" x2="371.5" y1="44" y2="342"/><text class="tick" x="371.5" y="360" text-anchor="middle">80%</text>
+<line class="grid" x1="426.3" x2="426.3" y1="44" y2="342"/><text class="tick" x="426.3" y="360" text-anchor="middle">82%</text>
+<line class="grid" x1="481.0" x2="481.0" y1="44" y2="342"/><text class="tick" x="481.0" y="360" text-anchor="middle">84%</text>
+<line class="grid" x1="535.8" x2="535.8" y1="44" y2="342"/><text class="tick" x="535.8" y="360" text-anchor="middle">86%</text>
+<line class="grid" x1="590.5" x2="590.5" y1="44" y2="342"/><text class="tick" x="590.5" y="360" text-anchor="middle">88%</text>
+<line class="grid" x1="645.3" x2="645.3" y1="44" y2="342"/><text class="tick" x="645.3" y="360" text-anchor="middle">90%</text>
+<line class="grid" x1="700.0" x2="700.0" y1="44" y2="342"/><text class="tick" x="700.0" y="360" text-anchor="middle">92%</text>
+<text class="tick" x="481.0" y="382" text-anchor="middle">Accuracy</text>
+<text class="eng" x="0" y="64">ContractNLI test · 2,091 decisions</text>
+<text class="name" x="248" y="94" text-anchor="end">Accuracy layout</text><text class="bits" x="248" y="108" text-anchor="end">one read per question</text>
+<g class="pt"><title>Accuracy layout, C-acc: 87.8% (95% interval 86.3 to 89.2)</title><rect x="537.3" y="85" width="143.9" height="22" fill="transparent"/><line class="s1 ci" x1="543.3" x2="623.1" y1="96" y2="96"/><circle class="s1 dot" cx="583.8" cy="96" r="5"/><text class="val" x="631.1" y="100">87.8%</text></g>
+<text class="name" x="248" y="134" text-anchor="end">Throughput layout</text><text class="bits" x="248" y="148" text-anchor="end">shared read, state sees none</text>
+<g class="pt"><title>Throughput layout, C-thr-17: 88.8% (95% interval 87.4 to 90.0)</title><rect x="568.7" y="125" width="134.7" height="22" fill="transparent"/><line class="s2 ci" x1="574.7" x2="645.4" y1="136" y2="136"/><circle class="s2 dot" cx="611.3" cy="136" r="5"/><text class="val" x="653.4" y="140">88.8%</text></g>
+<text class="name" x="248" y="174" text-anchor="end">All-questions layout</text><text class="bits" x="248" y="188" text-anchor="end">shared read, state sees all</text>
+<g class="pt"><title>All-questions layout, C-all-17: 87.7% (95% interval 86.3 to 89.1)</title><rect x="537.2" y="165" width="141.3" height="22" fill="transparent"/><line class="s3 ci" x1="543.2" x2="620.5" y1="176" y2="176"/><circle class="s3 dot" cx="582.5" cy="176" r="5"/><text class="val" x="628.5" y="180">87.7%</text></g>
+<text class="eng" x="0" y="214">QuALITY dev · 2,086 decisions</text>
+<text class="name" x="248" y="244" text-anchor="end">Accuracy layout</text><text class="bits" x="248" y="258" text-anchor="end">one read per question</text>
+<g class="pt"><title>Accuracy layout, Q-acc: 82.5% (95% interval 80.5 to 84.5)</title><rect x="377.9" y="235" width="175.9" height="22" fill="transparent"/><line class="s1 ci" x1="383.9" x2="495.8" y1="246" y2="246"/><circle class="s1 dot" cx="440.0" cy="246" r="5"/><text class="val" x="503.8" y="250">82.5%</text></g>
+<text class="name" x="248" y="284" text-anchor="end">Throughput layout</text><text class="bits" x="248" y="298" text-anchor="end">shared read, state sees none</text>
+<g class="pt"><title>Throughput layout, Q-thr-all: 79.1% (95% interval 76.8 to 81.4)</title><rect x="277.5" y="275" width="191.6" height="22" fill="transparent"/><line class="s2 ci" x1="283.5" x2="411.1" y1="286" y2="286"/><circle class="s2 dot" cx="346.8" cy="286" r="5"/><text class="val" x="419.1" y="290">79.1%</text></g>
+<text class="name" x="248" y="324" text-anchor="end">All-questions layout</text><text class="bits" x="248" y="338" text-anchor="end">shared read, state sees all</text>
+<g class="pt"><title>All-questions layout, Q-all-all: 80.5% (95% interval 78.6 to 82.5)</title><rect x="326.0" y="315" width="171.8" height="22" fill="transparent"/><line class="s3 ci" x1="332.0" x2="439.8" y1="326" y2="326"/><circle class="s3 dot" cx="386.2" cy="326" r="5"/><text class="val" x="447.8" y="330">80.5%</text></g>
+</svg>
+</div>
+<figcaption>Accuracy with 95% intervals, clustered by document. The all-questions layout is present in the checkpoint's code and not documented on the model card. Hover a point for its values.</figcaption>
+</figure>
+<div class="tablebox"><table>
+<thead><tr><th>Dataset</th><th>Layout</th><th class="n">Accuracy</th><th class="n">95% interval</th><th class="n">Macro-F1</th></tr></thead>
+<tbody>
+<tr><td>ContractNLI test</td><td>Accuracy</td><td class="n">87.8%</td><td class="n">86.3 to 89.2</td><td class="n">83.2%</td></tr>
+<tr><td>ContractNLI test</td><td>Throughput</td><td class="n">88.8%</td><td class="n">87.4 to 90.0</td><td class="n">84.9%</td></tr>
+<tr><td>ContractNLI test</td><td>All-questions</td><td class="n">87.7%</td><td class="n">86.3 to 89.1</td><td class="n">83.3%</td></tr>
+<tr><td>QuALITY dev</td><td>Accuracy</td><td class="n">82.5%</td><td class="n">80.5 to 84.5</td><td class="n">n/a</td></tr>
+<tr><td>QuALITY dev</td><td>Throughput</td><td class="n">79.1%</td><td class="n">76.8 to 81.4</td><td class="n">n/a</td></tr>
+<tr><td>QuALITY dev</td><td>All-questions</td><td class="n">80.5%</td><td class="n">78.6 to 82.5</td><td class="n">n/a</td></tr>
+</tbody></table></div>
+<p>The intervals above describe each run on its own. The comparisons below are paired on the same decisions, which is why they can separate runs whose intervals overlap. "Flips each way" counts the decisions that only the first-named layout got right, then those that only the second got right. Bold marks the four comparisons named as primary in advance. For ContractNLI the primary metric was macro-F1, which is in the text below the table.</p>
+<div class="tablebox"><table>
+<thead><tr><th>Dataset</th><th>Comparison</th><th class="n">Flips each way</th><th class="n">Difference in points (95% interval)</th></tr></thead>
+<tbody>
+<tr><td>QuALITY dev</td><td><strong>Throughput − accuracy</strong></td><td class="n">83 / 154</td><td class="n"><strong>−3.4 (−4.8 to −2.0)</strong></td></tr>
+<tr><td>QuALITY dev</td><td><strong>All-questions − accuracy</strong></td><td class="n">84 / 125</td><td class="n"><strong>−2.0 (−3.3 to −0.6)</strong></td></tr>
+<tr><td>QuALITY dev</td><td><strong>All-questions − throughput</strong></td><td class="n">122 / 92</td><td class="n"><strong>+1.4 (+0.1 to +2.8)</strong></td></tr>
+<tr><td>ContractNLI test</td><td><strong>Throughput − accuracy</strong></td><td class="n">57 / 36</td><td class="n"><strong>+1.0 (+0.1 to +1.9)</strong></td></tr>
+<tr><td>ContractNLI dev</td><td>Throughput − accuracy</td><td class="n">28 / 23</td><td class="n">+0.5 (−1.0 to +1.8)</td></tr>
+<tr><td>ContractNLI test</td><td>All-questions − accuracy</td><td class="n">43 / 44</td><td class="n">0.0 (−1.0 to +0.9)</td></tr>
+<tr><td>ContractNLI test</td><td>All-questions − throughput</td><td class="n">37 / 59</td><td class="n">−1.1 (−2.0 to −0.1)</td></tr>
+</tbody></table></div>
+<ul>
+  <li><strong>QuALITY.</strong> The throughput layout lost 3.4 points (interval −4.8 to −2.0). The loss grew with article length: −2.1, −3.9, −4.3 points on the shortest, middle and longest thirds. That split is descriptive, not a test.</li>
+  <li><strong>ContractNLI.</strong> No cost. On test the throughput layout scored higher (+1.65 macro-F1 points, interval +0.35 to +3.00), which clears my own rule. I am still not claiming a gain. The interval nearly touches zero, the dev split shows none (+0.1 macro-F1 points, interval −1.8 to +1.9), and the rules were written to test for a loss. What the data supports is that the fast mode did not cost accuracy here.</li>
+  <li><strong>A sanity anchor.</strong> The public Decision Index results on the <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4">NVFP4 model card</a> list ContractNLI at 82.44 macro-F1 in throughput mode. My throughput run on BF16 scored 84.85. The setups differ in checkpoint and wording, and I had set a tolerance of 5 points in advance.</li>
+</ul>
+<p>Why the two datasets differ is not something this experiment can answer. The contract hypotheses are 17 fixed statements about clauses, and the article questions are specific to each story, but length, domain and option count differ too.</p>
+
+<h2>3. The third layout</h2>
+<p>The checkpoint's code accepts a third layout, <code>state_sees_all_questions</code>. The model card describes two layouts and does not mention it, and nothing I read says whether the model was trained with it. Treat everything in this section with that in mind.</p>
+<p>From the code: the state attends to itself and to every question, each question attends to the state and its own block, and questions do not attend to each other. Another question can therefore change an answer only through the state. Two checks confirmed the code does what it says:</p>
+<ul>
+  <li><strong>With one question it is the accuracy layout.</strong> On 357 QuALITY decisions the two gave identical probabilities.</li>
+  <li><strong>With several, the other questions matter.</strong> On 10 dev contracts, asking a hypothesis together with the other 16 changed 9 of 170 answers against asking it alone.</li>
+</ul>
+<p>On QuALITY it scored 80.5%, between the accuracy layout (82.5%) and the throughput layout (79.1%). It was 2.0 points below the accuracy layout (interval −3.3 to −0.6) and 1.4 points above the throughput layout (interval +0.1 to +2.8). It reads exactly the same tokens as the throughput layout, so it keeps the whole saving.</p>
+<p>Three cautions go with that:</p>
+<ul>
+  <li><strong>The recovery is the weakest result on this page.</strong> Its interval is +0.1 to +2.8 points, so the true gain could be close to zero, and it is one of four uncorrected comparisons.</li>
+  <li><strong>It is not a uniform middle.</strong> On the shortest third of articles it scored below the throughput layout (86.0% against 87.6%).</li>
+  <li><strong>On ContractNLI it brought nothing.</strong> It matched the accuracy layout (−0.05 points, interval −1.0 to +0.9), and on test it was 1.1 points below the throughput layout (interval −2.0 to −0.1).</li>
+</ul>
+<p>Question order barely matters even in this layout, where it could. Shuffling the 17 hypotheses changed 3 of 2,091 answers.</p>
+
+<h2>4. Confidence runs ahead of accuracy</h2>
+<p>I am not the first to see this. An <a href="https://news.sulat.com/2026/12/16/nemotron-3-5-decision/">early hands-on test</a> reported 94% average confidence against an 84% hit rate on a small set of short cases. These runs find a gap of similar size on long documents, at about 2,000 decisions per run.</p>
+<p>In all six runs the mean top probability was higher than the accuracy, and every interval excludes zero. The gap in the table is that difference. "Wrong at 0.9+" is the share of wrong answers whose top probability was 0.9 or more, and ECE is expected calibration error over 15 bins.</p>
+<div class="tablebox"><table>
+<thead><tr><th>Dataset</th><th>Layout</th><th class="n">Accuracy</th><th class="n">Gap in points (95% interval)</th><th class="n">Wrong at 0.9+</th><th class="n">ECE</th></tr></thead>
+<tbody>
+<tr><td>ContractNLI</td><td>Accuracy</td><td class="n">87.8%</td><td class="n">+8.8 (+7.5 to +10.1)</td><td class="n">59.4%</td><td class="n">0.088</td></tr>
+<tr><td>ContractNLI</td><td>Throughput</td><td class="n">88.8%</td><td class="n">+8.1 (+6.9 to +9.4)</td><td class="n">63.8%</td><td class="n">0.082</td></tr>
+<tr><td>ContractNLI</td><td>All-questions</td><td class="n">87.7%</td><td class="n">+7.3 (+5.9 to +8.6)</td><td class="n">53.3%</td><td class="n">0.076</td></tr>
+<tr><td>QuALITY</td><td>Accuracy</td><td class="n">82.5%</td><td class="n">+7.6 (+6.0 to +9.2)</td><td class="n">30.4%</td><td class="n">0.076</td></tr>
+<tr><td>QuALITY</td><td>Throughput</td><td class="n">79.1%</td><td class="n">+8.9 (+7.0 to +10.8)</td><td class="n">29.1%</td><td class="n">0.092</td></tr>
+<tr><td>QuALITY</td><td>All-questions</td><td class="n">80.5%</td><td class="n">+6.7 (+5.2 to +8.3)</td><td class="n">22.4%</td><td class="n">0.068</td></tr>
+</tbody></table></div>
+<ul>
+  <li><strong>High confidence did not mean right.</strong> On contracts, 53% to 64% of the wrong answers had a top probability of 0.9 or more. On articles it was 22% to 30%.</li>
+  <li><strong>A threshold still helps.</strong> In the accuracy layout, keeping only answers at 0.9 or above kept 89.9% of contract decisions with an error rate of 8.1%, against 12.2% overall. On articles it kept 70.9% with 7.5% errors, against 17.5% overall.</li>
+</ul>
+
+<h2>5. Temperature scaling works, per task</h2>
+<p>Temperature scaling divides the model's log-probabilities by one number and renormalises. It changes no answer, only how confident each answer is.</p>
+<p>On ContractNLI I fitted that number on the dev split and applied it to test. It came out at 2.04 for both layouts. Expected calibration error fell from 0.088 to 0.030 in the accuracy layout and from 0.082 to 0.035 in the throughput layout, and the gap between confidence and accuracy became indistinguishable from zero. On this task about 200 labelled decisions were enough: fitting on 200 gave a test calibration error of 0.032 ± 0.003 across 20 random draws, against 0.040 ± 0.016 with 50.</p>
+<p>The same number does not work on QuALITY.</p>
+<figure>
+<div class="chartscroll">
+<svg class="viz" viewBox="0 0 760 362" role="img" aria-labelledby="gap-title gap-desc">
+<title id="gap-title">Mean top probability minus accuracy, before and after temperature scaling</title>
+<desc id="gap-desc">Dot plot with 95% intervals. Raw probabilities are about 8 to 9 points overconfident on both datasets. Each dataset's own temperature brings the gap to about zero. The ContractNLI temperature applied to QuALITY overshoots to about 6 points underconfident. The table below has the same values.</desc>
+<line class="grid" x1="270.0" x2="270.0" y1="34" y2="306"/><text class="tick" x="270.0" y="324" text-anchor="middle">−10</text>
+<line class="grid" x1="367.7" x2="367.7" y1="34" y2="306"/><text class="tick" x="367.7" y="324" text-anchor="middle">−5</text>
+<line class="grid" x1="465.5" x2="465.5" y1="34" y2="306"/><text class="tick" x="465.5" y="324" text-anchor="middle">0</text>
+<line class="grid" x1="563.2" x2="563.2" y1="34" y2="306"/><text class="tick" x="563.2" y="324" text-anchor="middle">+5</text>
+<line class="grid" x1="660.9" x2="660.9" y1="34" y2="306"/><text class="tick" x="660.9" y="324" text-anchor="middle">+10</text>
+<line class="ref" x1="465.5" x2="465.5" y1="26" y2="306"/><text class="reft" x="471.5" y="24">calibrated: 0</text>
+<text class="tick" x="367.7" y="346" text-anchor="middle">← underconfident</text><text class="tick" x="612.0" y="346" text-anchor="middle">overconfident →</text><text class="tick" x="754" y="346" text-anchor="end">points</text>
+<text class="eng" x="0" y="60">ContractNLI test, accuracy layout</text>
+<text class="name" x="256" y="88" text-anchor="end">Raw probabilities</text><text class="bits" x="256" y="102" text-anchor="end">as the model returns them</text>
+<g class="pt"><title>Raw probabilities: +8.8 points (95% interval +7.5 to +10.1)</title><rect x="606.0" y="79" width="110.8" height="22" fill="transparent"/><line class="s1 ci" x1="612.0" x2="662.8" y1="90" y2="90"/><circle class="s1 dot" cx="636.6" cy="90" r="5"/><text class="val gapval" x="670.8" y="94">+8.8</text></g>
+<text class="name" x="256" y="128" text-anchor="end">Own temperature, 2.04</text><text class="bits" x="256" y="142" text-anchor="end">fitted on the dev split</text>
+<g class="pt"><title>Own temperature, 2.04: +0.9 points (95% interval −0.3 to +2.3)</title><rect x="453.0" y="119" width="111.1" height="22" fill="transparent"/><line class="s1 ci" x1="459.0" x2="510.0" y1="130" y2="130"/><circle class="s1 dot" cx="483.8" cy="130" r="5"/><text class="val gapval" x="518.0" y="134">+0.9</text></g>
+<text class="eng" x="0" y="178">QuALITY dev, accuracy layout</text>
+<text class="name" x="256" y="206" text-anchor="end">Raw probabilities</text><text class="bits" x="256" y="220" text-anchor="end">as the model returns them</text>
+<g class="pt"><title>Raw probabilities: +7.6 points (95% interval +6.0 to +9.2)</title><rect x="575.9" y="197" width="123.7" height="22" fill="transparent"/><line class="s1 ci" x1="581.9" x2="645.6" y1="208" y2="208"/><circle class="s1 dot" cx="613.3" cy="208" r="5"/><text class="val gapval" x="653.6" y="212">+7.6</text></g>
+<text class="name" x="256" y="246" text-anchor="end">ContractNLI temperature, 2.04</text><text class="bits" x="256" y="260" text-anchor="end">carried over unchanged</text>
+<g class="pt"><title>ContractNLI temperature, 2.04: −5.6 points (95% interval −7.1 to −4.1)</title><rect x="320.7" y="237" width="119.0" height="22" fill="transparent"/><line class="s1 ci" x1="326.7" x2="385.7" y1="248" y2="248"/><circle class="s1 dot" cx="355.6" cy="248" r="5"/><text class="val gapval" x="393.7" y="252">−5.6</text></g>
+<text class="name" x="256" y="286" text-anchor="end">Own temperature, about 1.6</text><text class="bits" x="256" y="300" text-anchor="end">cross-fitted, held-out articles</text>
+<g class="pt"><title>Own temperature, about 1.6: +0.1 points (95% interval −1.4 to +1.6)</title><rect x="431.6" y="277" width="119.9" height="22" fill="transparent"/><line class="s1 ci" x1="437.6" x2="497.5" y1="288" y2="288"/><circle class="s1 dot" cx="467.1" cy="288" r="5"/><text class="val gapval" x="505.5" y="292">+0.1</text></g>
+</svg>
+</div>
+<figcaption>Mean top probability minus accuracy, in points, with 95% intervals. Zero is calibrated on average. Accuracy layout only; the table has both layouts. The cross-fitted point is from the first of 20 splits.</figcaption>
+</figure>
+<div class="tablebox"><table>
+<thead><tr><th>Run</th><th>Temperature</th><th class="n">ECE, before &rarr; after</th><th class="n">Gap, points</th></tr></thead>
+<tbody>
+<tr><td>ContractNLI, accuracy</td><td>own, 2.04</td><td class="n">0.088 → 0.030</td><td class="n">+8.8 → +0.9</td></tr>
+<tr><td>ContractNLI, throughput</td><td>own, 2.04</td><td class="n">0.082 → 0.035</td><td class="n">+8.1 → +0.3</td></tr>
+<tr><td>QuALITY, accuracy</td><td>ContractNLI’s, 2.04</td><td class="n">0.076 → 0.057</td><td class="n">+7.6 → −5.6</td></tr>
+<tr><td>QuALITY, accuracy</td><td>own, 1.61</td><td class="n">0.076 → 0.010</td><td class="n">+7.6 → +0.1</td></tr>
+<tr><td>QuALITY, throughput</td><td>ContractNLI’s, 2.04</td><td class="n">0.092 → 0.053</td><td class="n">+8.9 → −5.3</td></tr>
+<tr><td>QuALITY, throughput</td><td>own, 1.68</td><td class="n">0.092 → 0.020</td><td class="n">+8.9 → −0.4</td></tr>
+</tbody></table></div>
+<p>ContractNLI's own temperature was fitted on its dev split and scored on test. QuALITY's own was cross-fitted over articles, so each article is scored with a temperature fitted on other articles. Its values are means over 20 random splits.</p>
+<ul>
+  <li><strong>Carried over, the contract temperature overshoots.</strong> On QuALITY in the accuracy layout it moved the gap from +7.6 to −5.6 points: from overconfident to underconfident.</li>
+  <li><strong>QuALITY's own temperature is lower, and it differs by layout.</strong> It was about 1.61 in the accuracy layout, 1.68 in the throughput layout and 1.46 in the all-questions layout. Held-out calibration error fell from 0.076 to 0.010 in the accuracy layout.</li>
+  <li><strong>The difference is measurable.</strong> On the same held-out decisions, the carried-over temperature left 0.049 more calibration error than QuALITY's own (interval 0.021 to 0.054).</li>
+</ul>
+<p>The practical reading: the correction is cheap, and it has to be fitted on your own task and layout. This run cannot say why the values differ. ContractNLI questions have three options and QuALITY questions four, and the tasks also differ in length and domain.</p>
+
+<h2>6. What the saving is</h2>
+<p>The shared-read layouts read the state once per document instead of once per question. The ContractNLI figures come from a separate timing pass over 30 test contracts, and the QuALITY figures from the full runs.</p>
+<div class="tablebox"><table>
+<thead><tr><th>Dataset</th><th>Layout</th><th class="n">State reads</th><th class="n">Input tokens</th><th class="n">Tokens saved</th><th class="n">Time saved</th></tr></thead>
+<tbody>
+<tr><td>ContractNLI</td><td>Accuracy</td><td class="n">17</td><td class="n">1,153,193</td><td class="n">baseline</td><td class="n">baseline</td></tr>
+<tr><td>ContractNLI</td><td>Throughput</td><td class="n">1</td><td class="n">130,969</td><td class="n">8.8× fewer</td><td class="n">6.4× less</td></tr>
+<tr><td>QuALITY</td><td>Accuracy</td><td class="n">13 to 20</td><td class="n">13,360,563</td><td class="n">baseline</td><td class="n">baseline</td></tr>
+<tr><td>QuALITY</td><td>Throughput</td><td class="n">1</td><td class="n">1,024,160</td><td class="n">13.0× fewer</td><td class="n">7.9× less</td></tr>
+<tr><td>QuALITY</td><td>All-questions</td><td class="n">1</td><td class="n">1,024,160</td><td class="n">13.0× fewer</td><td class="n">8.0× less</td></tr>
+</tbody></table></div>
+<p>Read only the ratios. These runs sent one request at a time through an unbatched Python path, on a GPU that other jobs kept busy, so the absolute times say nothing about this model's latency on tuned serving. With one question per read the throughput layout was no faster than the accuracy layout. The saving comes entirely from sharing the state.</p>
+
+<h2>7. Where Hunch fits</h2>
+<p><a href="https://jonathanc.net/agents/hunch/">Hunch</a>, an agent-made experiment published a week earlier by Jonathan Chang, turns a causal language model into a decision model with a LoRA adapter. A causal model encodes the state before it has read the questions, and Hunch's answer is to repeat the state and the questions so that the second copy can see everything.</p>
+<p>NVIDIA's model is bidirectional, and it exposes that choice directly as a read layout. This experiment measures what that switch was worth on one model and two tasks: nothing on contracts, and 3.4 points on long articles. It does not test Hunch. Its adapter is published on a hosted service, and I did not run it.</p>
+
+<h2>8. What this does not show</h2>
+<ul>
+  <li><strong>Anything about other wordings.</strong> There is one wording per dataset. A different instruction or option text could move either result.</li>
+  <li><strong>Anything about other decision types.</strong> Two datasets, English text, choice questions. Nothing here speaks to tool selection, safety checks, yes-or-no questions or scores.</li>
+  <li><strong>The published configuration.</strong> NVIDIA's numbers are for NVFP4. Mine are BF16 through Transformers. I did not run NVFP4, vLLM or batched serving.</li>
+  <li><strong>Clean absolute scores on ContractNLI.</strong> It is in the public index NVIDIA reports, and may be among the model's training sources. That affects absolute scores more than the gap between layouts. QuALITY is not in that index. It is the guard here, and it is where the cost showed up.</li>
+  <li><strong>Why the temperatures differ.</strong> Task, length, domain and option count are confounded.</li>
+  <li><strong>That the third layout is safe to rely on.</strong> It is undocumented, and its advantage over the throughput layout is small and uncertain.</li>
+  <li><strong>Latency.</strong> The machine was shared and the path was unbatched.</li>
+  <li><strong>A second QuALITY sample.</strong> Everything on QuALITY comes from its dev split, the only split I ran. No wording was tuned on it.</li>
+</ul>
+
+<h2>Pinned inputs</h2>
+<ul>
+  <li><strong>Checkpoint:</strong> <code>nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16</code>, revision <code>23d5cfcf</code>, Transformers 5.24.1, PyTorch 2.14.1.</li>
+  <li><strong>ContractNLI:</strong> the official release from the <a href="https://stanfordnlp.github.io/contract-nli">project page</a>, by Koreeda and Manning (2021), used under CC BY 4.0. Dev and test splits.</li>
+  <li><strong>QuALITY:</strong> v1.0.1, HTML-stripped dev file, <a href="https://github.com/nyu-mll/quality"><code>nyu-mll/quality</code></a> commit <code>f84977c4</code>, by Pang et al. (2022). Used for evaluation only.</li>
+  <li><strong>Harness:</strong> about 850 lines of Python that sends each read to the model, writes one record per decision, and scores runs with a document-clustered bootstrap. It has 49 unit tests, and 25 deliberately planted bugs were each caught by them.</li>
+</ul>
+
+<style>
+footer{margin-top:56px;padding:32px 0 64px;border-top:1px solid var(--rule);font:400 14px/1.6 var(--mono);color:var(--muted)}
+</style>
+<footer>
+  <a href="index.html">Amey Narayan</a> · <a href="https://www.linkedin.com/in/amey-narayan-32961516b">LinkedIn</a> · narayanamay123@gmail.com
+</footer>
+</div>
+</body>
+</html>
